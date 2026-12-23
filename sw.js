@@ -1,7 +1,7 @@
 // Offline-first: everything is saved on the phone the first time the game opens (needs internet once).
 // After that the game opens and plays with Wi-Fi and mobile data turned off.
 // If you add a file (song, image), list it in FILES below, or it is saved the first time it is used.
-const CACHE = "tindahan-v14";
+const CACHE = "tindahan-v15";
 const FILES = ["./", "index.html", "rate.html", "assets/tindahanstorelogo.png", "manifest.webmanifest", "css/base.css", "css/screens.css", "css/game.css", "css/cute.css", "js/config.js", "js/util.js", "js/state.js", "js/audio.js", "js/portraits.js", "js/storefront.js", "js/screens.js", "js/game.js", "js/main.js", "assets/audio/carefree.mp3", "assets/icons/icon-192.png", "assets/icons/icon-512.png", "assets/icons/maskable-512.png", "assets/images/products/noodles.png", "assets/images/shop/luckycat.svg"];
 
 self.addEventListener("install", (e) => {

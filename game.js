@@ -108,6 +108,7 @@ function spiderVisit() {
 }
 
 function startDay() {
+  cleanPromos();
   const sh = shift();
   const t0 = sh.start * 60;
   const t1 = sh.end * 60;
@@ -358,8 +359,11 @@ function next() {
     return draw();
   }
   D.due = false;
-  const others = D.pool.filter((id) => id !== "Marites");
-  D.queue.push(Math.random() < CONFIG.marites.visitChance ? "Marites" : pick(others));
+  const special = CONFIG.customers.filter((x) => x.special).map((x) => x.id);
+  const others = D.pool.filter((id) => id !== "Marites" && !special.includes(id));
+  const r = Math.random();
+  const m = CONFIG.marites.visitChance;
+  D.queue.push(r < m ? "Marites" : r < m + CONFIG.specialChance ? pick(special) : pick(others));
 
   D.i = n;
   D.seq++;
@@ -475,6 +479,7 @@ function giveChange() {
     if (Math.random() < CONFIG.overChangeReturnChance)
       say = `Sobra po ang sukli ninyo! Your change is too much, isasauli ko ang ${peso(diff)}. Salamat po!`;
     else lost = diff;
+    toast(lost ? `Hindi isinauli ang sobrang sukli (-${peso(diff)})` : `Isinauli ang sobrang sukli: ${peso(diff)}`);
   }
 
   // take the items off your shelf (free promo items too)
@@ -503,19 +508,20 @@ function giveChange() {
   let heart = 0;
   const roll = Math.random();
   const m = CONFIG.marites;
-  if (D.cur.id === "Marites") heart = roll < m.fullHeart ? 1 : roll < m.fullHeart + m.halfHeart ? 0.5 : 0;
+  if (D.cur.id === "Marites" || D.cur.special) heart = roll < m.fullHeart ? 1 : roll < m.fullHeart + m.halfHeart ? 0.5 : 0;
   else if (roll < CONFIG.hearts.giveChance) heart = Math.random() < CONFIG.hearts.fullChance ? 1 : 0.5;
   if (hearts < CONFIG.heartsToSuki && heart) {
     const gain = Math.min(CONFIG.heartsToSuki - hearts, heart);
     S.hearts[D.cur.id] = hearts + gain;
     D.hearts += gain;
-    toast(hearts + gain >= CONFIG.heartsToSuki ? `${D.cur.name} is now your Suki!` : `${D.cur.name} gave ${gain === 1 ? "a heart" : "half a heart"}!`);
+    toast(hearts + gain >= CONFIG.heartsToSuki ? `${D.cur.name} is now your Suki!` : `Nagbigay ng ${gain === 1 ? "heart" : "kalahating heart"} si ${D.cur.name}!`, "heart");
   }
   sfx("coin");
+  achievementProgress(D.cur.id, sold);
   storeProgress(D.cur.id, sold);
   checkMissions();
   save();
-  leave(tip && !diff ? `Salamat po! Tip ${peso(tip)}` : say, diff > 0 && !lost ? 2400 : 900);
+  leave(tip && !diff ? `Salamat po! Tip ${peso(tip)}` : say, diff > 0 ? 2600 : 900);
 }
 
 /* ===================== Drawing the game screen ===================== */
@@ -562,8 +568,6 @@ function slotHTML(p) {
   const kind = { candy: "jar", junk: "bin", drink: "can" }[p.cat] || "box";
   const open = `<button class="slot ${kind}" data-id="${p.id}" ${off}>${tag}`;
 
-  if (kind === "jar") return `${open}<span class="jlid"></span><span class="jbody">${fillIcons(p, left, 10)}</span>${label}</button>`;
-  if (kind === "bin") return `${open}<span class="binfill">${fillIcons(p, left, 5)}</span><span class="binbody"></span>${label}</button>`;
   return `${open}${ico("products", p)}${label}</button>`;
 }
 
@@ -622,8 +626,8 @@ function drawTray() {
       return `<button class="tchip" data-rm="${id}">${P(id).name} x${q}${free ? ` +${free}` : ""} ${peso(P(id).price * q)} ✕</button>`;
     })
     .join("");
-  $("#tray").innerHTML = `<div class="tlines">${chips || `<i>${hint}</i>`}</div>
-    <div class="tact"><span class="ttot">TOTAL <b>${peso(total)}</b></span>
+  $("#tray").innerHTML = `<div class="thead"><span>🧾 ${hint}</span><b>${lines.reduce((s, [, q]) => s + q, 0)} item(s)</b></div><div class="tlines">${chips || "<i>Wala pang item sa counter</i>"}</div>
+    <div class="tact"><span class="ttot"><small>TOTAL</small><b>${peso(total)}</b></span>
     ${D.phase === "order" ? '<button class="btn sm alt" id="clr2">Clear</button><button class="btn sm" id="give-items">Give items</button>' : ""}</div>`;
 }
 

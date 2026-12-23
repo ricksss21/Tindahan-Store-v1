@@ -6,7 +6,7 @@ const CONFIG = {
   title: "TINDAHAN STORE",
   tagline: "Buksan ang tindahan. Magbenta. Kumita.",
   storeName: "SARI-SARI STORE",
-  labels: { items: "Items", customers: "Customers", shops: "Shops", missions: "Missions", hours: "Store Hours", storem: "Store Mission" },
+  labels: { items: "Items", customers: "Customers", shops: "Shops", missions: "Missions", achievements: "Achievements", hours: "Store Hours", storem: "Store Mission" },
   // STORE MISSION page. lock: "auto" = opens on unlockDay, "open" = always open, "closed" = always locked
   // To add a mission, copy a line. type "serve": serve a customer (customer = customer id, their picture shows automatically)
   //                                  type "sell": sell an item (item = product id, or "random")
@@ -111,6 +111,13 @@ const CONFIG = {
     { id: "sparkling", label: "Sparkling Water" },
     { id: "beer", label: "Beer (18+ only)" },
   ],
+  specialChance: 0.2, // each arrival: 20% chance it is one of the special customers
+  promoMaxChance: 0.15, // promos only for items a customer has a 15% or lower chance of buying
+  // ACHIEVEMENTS (long-term goals): key = the counter in S.ach
+  achievements: [
+    { id: "marites", name: "Marites Supremacy", text: "Serve Marites 20 times", target: 20, reward: 5000 },
+    { id: "candy", name: "Candy Tycoon", text: "Sell 500 of any type of candy", target: 500, reward: 5000 },
+  ],
   beerMinAge: 18, // customers younger than this never ask for beer
   soldOutSwapChance: 0.75, // item sold out: 75% the customer picks another item you have, 25% they leave
   overChangeReturnChance: 0.5, // you gave too much change: 50% the customer gives the extra back
@@ -126,10 +133,10 @@ const CONFIG = {
   // cat = category id. Drinks also have dcat (drink type) and can only be sold if you own a cooler that sells that type.
   products: [
     // Junkfoods
-    { id: "chips", cat: "junk", name: "Piattos", emoji: "🥔", cost: 13, price: 18 },
-    { id: "corn", cat: "junk", name: "Boy Bawang", emoji: "🌽", cost: 8, price: 12 },
+    { id: "chips", cat: "junk", name: "Potatos", emoji: "🥔", cost: 13, price: 18 },
+    { id: "corn", cat: "junk", name: "Mr. Bawang", emoji: "🌽", cost: 8, price: 12 },
     { id: "puffs", cat: "junk", name: "Chippy", emoji: "🍿", cost: 7, price: 10 },
-    { id: "nova", cat: "junk", name: "Nova", emoji: "🥨", cost: 9, price: 13 },
+    { id: "nova", cat: "junk", name: "Nuva", emoji: "🥨", cost: 9, price: 13 },
     { id: "prawn", cat: "junk", name: "Prawn Crackers", emoji: "🍤", cost: 6, price: 9 },
     // Candy
     { id: "candy", cat: "candy", name: "Candy", emoji: "🍬", cost: 1, price: 2 },
@@ -137,16 +144,16 @@ const CONFIG = {
     { id: "chocnut", cat: "candy", name: "Choc Nut", emoji: "🍫", cost: 2, price: 3 },
     { id: "lollipop", cat: "candy", name: "Lollipop", emoji: "🍭", cost: 4, price: 6 },
     // Biscuit
-    { id: "crackers", cat: "biscuit", name: "SkyFlakes", emoji: "🍘", cost: 6, price: 9 },
-    { id: "fita", cat: "biscuit", name: "Fita", emoji: "🍪", cost: 7, price: 10 },
-    { id: "hansel", cat: "biscuit", name: "Hansel", emoji: "🥠", cost: 6, price: 9 },
-    { id: "creamo", cat: "biscuit", name: "Cream-O", emoji: "🧁", cost: 8, price: 12 },
+    { id: "crackers", cat: "biscuit", name: "Crackers", emoji: "🍘", cost: 6, price: 9 },
+    { id: "fita", cat: "biscuit", name: "Chocolate Cookie", emoji: "🍪", cost: 7, price: 10 },
+    { id: "hansel", cat: "biscuit", name: "Plane Cookie", emoji: "🥠", cost: 6, price: 9 },
+    { id: "creamo", cat: "biscuit", name: "Cupcake", emoji: "🧁", cost: 8, price: 12 },
     // Grocery
-    { id: "noodles", cat: "grocery", name: "Pancit Canton", emoji: "🍜", cost: 10, price: 14 },
-    { id: "coffee", cat: "grocery", name: "Kopiko 3-in-1", emoji: "☕", cost: 5, price: 8 },
-    { id: "egg", cat: "grocery", name: "Itlog", emoji: "🥚", cost: 7, price: 10 },
-    { id: "sardines", cat: "grocery", name: "Sardinas", emoji: "🐟", cost: 18, price: 24 },
-    { id: "soap", cat: "grocery", name: "Sabon", emoji: "🧼", cost: 18, price: 25 },
+    { id: "noodles", cat: "grocery", name: "Noodles", emoji: "🍜", cost: 10, price: 14 },
+    { id: "coffee", cat: "grocery", name: "3 in 1 Coffee", emoji: "☕", cost: 5, price: 8 },
+    { id: "egg", cat: "grocery", name: "Egg", emoji: "🥚", cost: 7, price: 10 },
+    { id: "sardines", cat: "grocery", name: "Sardines", emoji: "🐟", cost: 18, price: 24 },
+    { id: "soap", cat: "grocery", name: "Soap", emoji: "🧼", cost: 18, price: 25 },
     // Drinks (need a cooler)
     { id: "water", cat: "drink", dcat: "water", name: "Mineral Water", emoji: "💧", cost: 8, price: 12 },
     { id: "coke", cat: "drink", dcat: "soda", name: "Coke Mismo", emoji: "🥤", cost: 14, price: 20 },
@@ -161,6 +168,11 @@ const CONFIG = {
   // CUSTOMERS: "wants" = product ids they usually buy, "age" decides who can buy beer. Drawn head-to-waist from "look".
   // To use your own art instead, put assets/images/customers/<id>.png (it replaces the drawing).
   customers: [
+    { id: "nena", name: "Aling Nena", emoji: "👩", age: 45, wants: ["egg", "soap"], look: { style: "bun", skin: "#c98f66", hair: "#241712", shirt: "#3d7a5c" } },
+    { id: "boyet", name: "Boyet", emoji: "👦", age: 20, wants: ["nova", "sprite"], look: { style: "balding", skin: "#b9805a", hair: "#15100d", shirt: "#c4452f" } },
+    { id: "kap", name: "Kapitan Ramon", emoji: "🧔", age: 55, wants: ["pilsen"], special: true, look: { style: "balding", skin: "#a9714b", hair: "#3b332d", shirt: "#f0e6cf", mustache: true } },
+    { id: "bea", name: "Ma'am Bea", emoji: "👩‍🏫", age: 29, wants: ["spark"], special: true, look: { style: "long", skin: "#dcae85", hair: "#3a1f14", shirt: "#8a5bb5", glasses: true } },
+    { id: "lito", name: "Lolo Lito", emoji: "👴", age: 74, wants: ["chocnut"], special: true, look: { style: "balding", skin: "#b88660", hair: "#eeeae2", shirt: "#4c6e9c", glasses: true, age: "old" } },
     {
       id: "rosa",
       name: "Aling Rosa",
@@ -456,4 +468,4 @@ const CONFIG = {
 };
 
 // every customer only has 2-3 favourite items (edit the "wants" lists above to change which ones)
-CONFIG.customers.forEach((c, i) => (c.wants = c.wants.slice(0, 2 + (i % 2))));
+CONFIG.customers.forEach((c, i) => (c.wants = c.special ? c.wants : c.wants.slice(0, 2 + (i % 2))));

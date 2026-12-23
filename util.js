@@ -30,9 +30,9 @@ function fmt(minutes) {
 }
 
 // small message at the bottom of the screen
-function toast(text) {
+function toast(text, cls = "") {
   const el = document.createElement("div");
-  el.className = "toast";
+  el.className = `toast ${cls}`;
   el.textContent = text;
   document.body.append(el);
   setTimeout(() => el.remove(), 2600);

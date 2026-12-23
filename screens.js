@@ -206,9 +206,9 @@ function bindOpt() {
 }
 
 function options() {
-  $("#app").innerHTML = `<section class="screen menu optpage">
+  $("#app").innerHTML = `<section class="screen menu optpage locked-page">
     ${menuBar("ob", "Options")}
-    ${optLayout(false)}</section>`;
+    <div class="scroll">${optLayout(false)}</div></section>`;
   bindTabs(options);
   bindOpt();
   $("#ob").onclick = () => show("menu");
@@ -216,11 +216,11 @@ function options() {
 
 function about() {
   const a = CONFIG.about;
-  $("#app").innerHTML = `<section class="screen menu">
+  $("#app").innerHTML = `<section class="screen menu locked-page">
     ${menuBar("bk", "About us")}
-    <div class="panel about"><p><b>Developer:</b> ${a.developer}</p>
+    <div class="scroll"><div class="panel about"><p><b>Developer:</b> ${a.developer}</p>
       <p><b>Contact:</b> <a href="mailto:${a.contact}">${a.contact}</a></p>
-      ${a.lines.map((l) => `<p>${l}</p>`).join("")}</div></section>`;
+      ${a.lines.map((l) => `<p>${l}</p>`).join("")}</div></div></section>`;
   $("#bk").onclick = () => show("options");
 }
 
@@ -246,6 +246,46 @@ function checkMissions() {
     }
   });
 }
+
+function achievementProgress(customer, sold) {
+  const a = (S.ach = S.ach || {});
+  if (customer === "Marites") a.marites = (a.marites || 0) + 1;
+  sold.forEach(([id, q, f]) => {
+    if (P(id).cat === "candy") a.candy = (a.candy || 0) + q + f;
+  });
+  CONFIG.achievements.forEach((x) => {
+    if (!a["done_" + x.id] && (a[x.id] || 0) >= x.target) {
+      a["done_" + x.id] = 1;
+      S.money += x.reward;
+      toast(`Achievement: ${x.name}  +${peso(x.reward)}`);
+    }
+  });
+}
+
+function achievementsTab() {
+  return CONFIG.achievements
+    .map((x) => {
+      const v = Math.min((S.ach || {})[x.id] || 0, x.target);
+      return `<div class="mission ach ${v >= x.target ? "done" : ""}"><b>🏆 ${x.name}</b><small>${x.text}</small>
+        <span>${v}/${x.target} | Reward ${peso(x.reward)}</span><div class="meter"><i style="width:${(v / x.target) * 100}%"></i></div></div>`;
+    })
+    .join("");
+}
+
+// chance that the next customer buys this item (they pick about 2 of their favourites)
+function buyChance(id) {
+  const m = CONFIG.marites.visitChance;
+  const group = (list, share) => list.reduce((t, c) => t + (c.wants.includes(id) ? Math.min(1, 2 / c.wants.length) : 0), 0) * (share / list.length);
+  const all = CONFIG.customers;
+  return (
+    group(all.filter((c) => c.id === "Marites"), m) +
+    group(all.filter((c) => c.special), CONFIG.specialChance) +
+    group(all.filter((c) => c.id !== "Marites" && !c.special), 1 - m - CONFIG.specialChance)
+  );
+}
+const canPromo = (id) => buyChance(id) <= CONFIG.promoMaxChance;
+// drop promos saved before this rule
+const cleanPromos = () => Object.keys(S.promo).forEach((id) => canPromo(id) || delete S.promo[id]);
 
 // category tabs (Junkfoods / Candy / Biscuit / Grocery / Drinks)
 const pillsHTML = (current, attr) =>
@@ -442,19 +482,19 @@ function hub() {
   const bar = `<header class="bar"><button class="btn sm alt" id="back">${tab ? "Back" : "Menu"}</button><b>Day ${S.day}</b><b class="money">${peso(S.money)}</b></header>`;
 
   if (!tab) {
-    const buttons = ["items", "customers", "shops", "missions"]
+    const buttons = ["items", "customers", "shops", "missions", "achievements"]
       .map((k) => `<button class="btn big" data-t="${k}">${CONFIG.labels[k]}</button>`)
       .join("");
     const open = storeOpen();
     const store = `<button class="btn big storem ${open ? "" : "locked"}" data-t="storem"><span>${CONFIG.labels.storem}</span>${open ? "" : chain()}</button>`;
-    $("#app").innerHTML = `<section class="screen menu hubscreen">${bar}${logoHTML()}
-      <div class="hubmenu">${buttons}${store}</div><button class="btn go" id="start">Start Day ${S.day}</button></section>`;
+    $("#app").innerHTML = `<section class="screen menu hubscreen locked-page">${bar}<div class="scroll">${logoHTML()}
+      <div class="hubmenu">${buttons}${store}</div><button class="btn go" id="start">Start Day ${S.day}</button></div></section>`;
   } else if (tab === "shops") {
     const cat = SH.categories.find((c) => c.id === sub);
     $("#app").innerHTML = `<section class="screen locked-page">${bar}<h2 class="pagetitle">${cat ? cat.label : CONFIG.labels.shops}</h2><div class="scroll">
       <div class="shopwrap"><aside class="previewbox">${previewHTML()}</aside><div class="panel">${shopsTab()}</div></div></div></section>`;
   } else {
-    const page = { items: itemsTab, customers: customersTab, missions: missionsTab, storem: storemTab }[tab]();
+    const page = { items: itemsTab, customers: customersTab, missions: missionsTab, achievements: achievementsTab, storem: storemTab }[tab]();
     $("#app").innerHTML =
       `<section class="screen locked-page">${bar}<h2 class="pagetitle">${CONFIG.labels[tab]}</h2><div class="scroll"><div class="panel">${page}</div></div></section>`;
   }
@@ -586,6 +626,7 @@ function hub() {
 
 let promoView = false;
 function setup() {
+  cleanPromos();
   const hours = CONFIG.shifts
     .map(
       (h) =>
@@ -598,8 +639,8 @@ function setup() {
     const current = S.promo[p.id] || "";
     const options = CONFIG.promos.map((x) => `<option value="${x.id}" ${current === x.id ? "selected" : ""}>${x.label}</option>`).join("");
     return `<div class="prow ${locked ? "locked" : ""}">${ico("products", p)}
-      <div class="pinfo"><b>${p.name}</b><small>${peso(p.price)} | In stock: ${S.stock[p.id] || 0}${locked ? " | 🔒 needs " + coolerFor(p).name : ""}</small></div>
-      <select data-promo="${p.id}" ${locked ? "disabled" : ""}><option value="">No promo</option>${options}</select></div>`;
+      <div class="pinfo"><b>${p.name}</b><small>${peso(p.price)} | In stock: ${S.stock[p.id] || 0} | Buy chance: ${Math.round(buyChance(p.id) * 100)}%${locked ? " | 🔒 needs " + coolerFor(p).name : ""}</small></div>
+      <select data-promo="${p.id}" ${locked ? "disabled" : ""}><option value="">No promo</option>${options}</select><em class="perr" hidden>Unable to put promo in this item</em></div>`;
   };
   const onCount = Object.keys(S.promo).filter((k) => S.promo[k]).length;
 
@@ -653,6 +694,11 @@ function setup() {
   $$("[data-promo]").forEach(
     (sel) =>
       (sel.onchange = () => {
+        if (sel.value && !canPromo(sel.dataset.promo)) {
+          sel.value = "";
+          sel.nextElementSibling.hidden = false;
+          return;
+        }
         if (sel.value) S.promo[sel.dataset.promo] = sel.value;
         else delete S.promo[sel.dataset.promo];
         sfx("tap");
